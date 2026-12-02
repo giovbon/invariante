@@ -1016,6 +1016,37 @@
         color: var(--muted);
     }
 
+    /* ---------- Mermaid diagrams (```mermaid fences) ---------- */
+    .mermaid-block {
+        margin: 14px 0;
+    }
+
+    .mermaid-block > pre[hidden] {
+        display: none;
+    }
+
+    .mermaid-diagram {
+        display: flex;
+        justify-content: center;
+        overflow-x: auto;
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        background: color-mix(in srgb, var(--surface-raised) 55%, transparent);
+    }
+
+    .mermaid-diagram svg {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .mermaid-error {
+        margin: 8px 0 0;
+        color: var(--danger);
+        font-size: var(--text-sm);
+        line-height: var(--leading-normal);
+    }
+
     .frontmatter-properties {
         margin: 2px 0 12px;
         border: 1px solid var(--border);

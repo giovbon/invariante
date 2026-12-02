@@ -21,7 +21,8 @@ export function createSaveSession({
     updateEditorBreadcrumb,
     syncMarkdownHighlight,
     getMarkdownEditor,
-    resetEditorViewState
+    resetEditorViewState,
+    syncActiveNote
 }) {
 async function refreshOpenNoteAfterMove() {
     if (state.view !== 'editor' || state.noteID === null || isDraftDirty()) return;
@@ -152,6 +153,7 @@ async function persistDraft(force = false) {
                 state.savedDraft = draft;
             }
             updateEditorBreadcrumb();
+            if (id === null) syncActiveNote?.(state.noteFolder);
             setSaveStatus('Salvo automaticamente', 'saved');
             if (metadataChanged) {
                 state.folderNotesGeneration++;

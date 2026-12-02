@@ -96,6 +96,53 @@ function updateTreeSelection() {
     });
 }
 
+function updateActiveNote() {
+    const activeID = state.view === 'editor' ? state.noteID : null;
+    elements.panelContent.querySelectorAll('[data-tree-note]').forEach(button => {
+        const active = activeID !== null && Number(button.dataset.treeNote) === activeID;
+        button.classList.toggle('is-active', active);
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+    });
+}
+
+function expandFolderChain(folder) {
+    let changed = false;
+    // The root group (“Sem pasta”) is also a collapsible folder.
+    if (!state.expandedFolders.has('')) {
+        state.expandedFolders.add('');
+        changed = true;
+    }
+    if (!folder) return changed;
+    const parts = folder.split('/');
+    for (let index = 1; index <= parts.length; index++) {
+        const path = parts.slice(0, index).join('/');
+        if (!state.expandedFolders.has(path)) {
+            state.expandedFolders.add(path);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+// Reveal the note currently open in the editor without changing the search
+// folder: expand every ancestor and mark the row with is-active/aria-current.
+function syncActiveNote(folder = '') {
+    const active = state.view === 'editor' && state.noteID !== null;
+    const expanded = active && expandFolderChain(folder);
+    if (elements.panel.dataset.panel !== 'files') return;
+    if (expanded) renderFolderPanel();
+    else updateActiveNote();
+    if (active) scrollActiveNoteIntoView();
+}
+
+function scrollActiveNoteIntoView() {
+    requestAnimationFrame(() => {
+        elements.panelContent.querySelector('.tree-note.is-active')
+            ?.scrollIntoView({ block: 'nearest' });
+    });
+}
+
 function selectTreeNote(noteID, mode = 'single') {
     if (mode === 'range' && state.treeSelectionAnchor !== null) {
         const ids = visibleTreeNoteIDs();
@@ -364,6 +411,10 @@ function renderDirectNotes(folder, root) {
         button.title = note.title;
         if (state.treeSelection.has(note.id)) button.classList.add('is-selected');
         button.setAttribute('aria-pressed', String(state.treeSelection.has(note.id)));
+        if (state.view === 'editor' && state.noteID === note.id) {
+            button.classList.add('is-active');
+            button.setAttribute('aria-current', 'page');
+        }
         const label = document.createElement('span');
         label.className = 'tree-note-label';
         label.textContent = note.title;
@@ -503,6 +554,7 @@ async function moveNoteToFolder(noteID, folder) {
             state.noteFolder = folder;
             state.savedDraft = getDraft();
             updateEditorBreadcrumb();
+            syncActiveNote(folder);
         }
         await refreshOpenNoteAfterMove();
         showMessage('Nota movida.', 'success');
@@ -535,6 +587,7 @@ async function moveNotesToFolder(noteIDs, folder) {
             state.noteFolder = folder;
             state.savedDraft = getDraft();
             updateEditorBreadcrumb();
+            syncActiveNote(folder);
         }
         await refreshOpenNoteAfterMove();
         const message = moved.length === 1 ? 'Nota movida.' : `${moved.length} notas movidas.`;
@@ -564,6 +617,7 @@ async function moveFolderToParent(source, target) {
             state.noteFolder = rebaseFolderPath(state.noteFolder, source, result.folder);
             state.savedDraft = getDraft();
             updateEditorBreadcrumb();
+            syncActiveNote(state.noteFolder);
             const current = history.state || {};
             history.replaceState({ ...current, list: state.listState }, '', location.href);
         }
@@ -702,6 +756,7 @@ async function renameFolderFromTree(folder) {
             state.noteFolder = rebaseFolderPath(state.noteFolder, folder, result.folder);
             state.savedDraft = getDraft();
             updateEditorBreadcrumb();
+            syncActiveNote(state.noteFolder);
             const current = history.state || {};
             history.replaceState({ ...current, list: state.listState }, '', location.href);
         }
@@ -798,7 +853,10 @@ async function selectFolder(folder) {
     if (window.matchMedia('(max-width: 700px)').matches) closePanel();
     loadNotes();
     updateListHistory();
-    if (elements.panel.dataset.panel === 'files') updateTreeSelection();
+    if (elements.panel.dataset.panel === 'files') {
+        updateTreeSelection();
+        updateActiveNote();
+    }
 }
 
     return {
@@ -821,6 +879,8 @@ async function selectFolder(folder) {
         selectNote: selectTreeNote,
         clearSelection: clearTreeSelection,
         selectedNoteIDs: selectedTreeNoteIDs,
+        syncActiveNote,
+        scrollActiveNoteIntoView,
         createFolder,
         selectFolder,
         renameNote: renameNoteFromTree,

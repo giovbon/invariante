@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EDITOR_HIGHLIGHT_MAX_LENGTH, diffLineRanges, ensureFrontmatterTags, extractMarkdownOutline, frontmatterLineOffset, highlightMarkdown, indentSelection, isMarkmapNote, MarkdownEditor, noteType, parseFrontmatter, planHighlightUpdate, renderMarkdownLines, setFrontmatterProperty, shouldRenderEditorHighlight, stripFrontmatter } from './markdown-editor.js';
+import { EDITOR_HIGHLIGHT_MAX_LENGTH, diffLineRanges, ensureFrontmatterTags, extractMarkdownOutline, frontmatterLineOffset, highlightMarkdown, indentSelection, isMarkmapNote, markmapOptions, MarkdownEditor, noteType, parseFrontmatter, planHighlightUpdate, renderMarkdownLines, setFrontmatterProperty, shouldRenderEditorHighlight, stripFrontmatter } from './markdown-editor.js';
 import { formatISODate } from './snippets.js';
 
 function createTextarea(value, start = 0, end = start) {
@@ -492,6 +492,17 @@ test('parses scalar and list frontmatter properties for the collapsible preview'
     });
 });
 
+test('parses nested frontmatter mappings such as markmap options', () => {
+    assert.deepEqual(parseFrontmatter('---\nnote-type: markmap\nmarkmap:\n  maxWidth: 400\n  colorFreezeLevel: 3\n  color:\n    - "#f00"\n    - "#0f0"\n---\n# Map'), {
+        'note-type': 'markmap',
+        markmap: {
+            maxWidth: 400,
+            colorFreezeLevel: 3,
+            color: ['#f00', '#0f0']
+        }
+    });
+});
+
 test('does not expose malformed or absent frontmatter as properties', () => {
     assert.equal(parseFrontmatter('# Note\n---\ntags: pkm'), null);
     assert.equal(parseFrontmatter('---\ntags: pkm\n# Note'), null);
@@ -520,6 +531,18 @@ test('detects markmap notes only when note-type is markmap', () => {
     assert.equal(isMarkmapNote('---\nnote-type: markmapish\n---\n# Map'), false);
     assert.equal(isMarkmapNote('---\nnote-type: markdown\n---\n# Map'), false);
     assert.equal(isMarkmapNote('# Map'), false);
+});
+
+test('extracts markmap options from frontmatter and ignores malformed values', () => {
+    assert.deepEqual(markmapOptions('---\nnote-type: markmap\nmarkmap:\n  maxWidth: 400\n  colorFreezeLevel: 2\n  autoFit: true\n  color:\n    - "#f00"\n    - "#0f0"\n---\n# Map'), {
+        maxWidth: 400,
+        colorFreezeLevel: 2,
+        autoFit: true,
+        color: ['#f00', '#0f0']
+    });
+    assert.deepEqual(markmapOptions('---\nnote-type: markmap\nmarkmap: 400\n---\n# Map'), {});
+    assert.deepEqual(markmapOptions('---\nnote-type: markmap\n---\n# Map'), {});
+    assert.deepEqual(markmapOptions('# Map'), {});
 });
 
 test('extracts nested headings, skips frontmatter and fenced code, and tracks preview lines', () => {

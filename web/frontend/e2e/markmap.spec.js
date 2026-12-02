@@ -6,6 +6,8 @@ test('renders note-type markmap as a mind map without CSP violations', async ({ 
     const content = [
         '---',
         'note-type: markmap',
+        'markmap:',
+        '  maxWidth: 400',
         '---',
         '# Projeto',
         '',
@@ -36,6 +38,9 @@ test('renders note-type markmap as a mind map without CSP violations', async ({ 
     await expect(page.locator('#markdownPreview .markmap-foreign', { hasText: 'Projeto' }))
         .toBeVisible();
     await expect(page.locator('#markdownPreview .frontmatter-properties')).toBeVisible();
+    await expect.poll(() => page.locator('#markdownPreview svg.markmap').evaluate(
+        svg => getComputedStyle(svg).getPropertyValue('--markmap-max-width').trim()
+    )).toBe('400px');
 
     expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
 

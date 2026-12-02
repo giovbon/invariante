@@ -14,6 +14,7 @@ import { createNoteListView, skeletonLines } from './lib/note-list.js';
 import { createFolderTree } from './lib/folder-tree.js';
 import { createSaveSession } from './lib/save-session.js';
 import { createEditorPreview } from './lib/editor-preview.js';
+import { renderMermaidDiagrams } from './lib/mermaid-preview.js';
 
 const pageSize = 30;
 const treePageSize = 100;
@@ -225,7 +226,8 @@ const saveSession = createSaveSession({
     updateEditorBreadcrumb,
     syncMarkdownHighlight,
     getMarkdownEditor: () => markdownEditor,
-    resetEditorViewState: () => editorPreview.resetViewState()
+    resetEditorViewState: () => editorPreview.resetViewState(),
+    syncActiveNote: folder => folderTree.syncActiveNote(folder)
 });
 
 const folderTree = createFolderTree({
@@ -886,6 +888,7 @@ async function openGraphView() {
         history.pushState({ view: 'list', list: { ...listState, graphVisible: true } }, '', location.pathname);
         state.view = 'list';
         state.noteID = null;
+        folderTree.syncActiveNote('');
         sidePanels.resetBacklinks();
         sidePanels.resetOutline();
         state.directEntry = false;
@@ -1357,6 +1360,7 @@ async function selectTag(tag) {
         history.pushState({ view: 'list', list: { ...captureListState(), tag, offset: 0 } }, '', location.pathname);
         state.view = 'list';
         state.noteID = null;
+        folderTree.syncActiveNote('');
         sidePanels.resetBacklinks();
         sidePanels.resetOutline();
         document.body.classList.remove('is-editor-view');
@@ -1716,6 +1720,7 @@ function showEditor(note) {
     elements.noteTitle.value = note ? note.title : createAutomaticNoteTitle();
     state.frontmatterExpanded = false;
     state.noteFolder = note ? note.folder : state.folder;
+    folderTree.syncActiveNote(note ? note.folder : '');
     elements.deleteCurrentNote.hidden = !note;
     elements.attachmentList.replaceChildren();
     elements.attachmentList.hidden = true;
@@ -1796,6 +1801,7 @@ async function openHelp() {
         const html = await response.text();
         if (requestID !== helpRequestID) return;
         elements.helpContent.innerHTML = html;
+        void renderMermaidDiagrams(elements.helpContent);
         for (const link of elements.helpContent.querySelectorAll('a[href]')) {
             if (/^https?:/i.test(link.href)) {
                 link.target = '_blank';
@@ -2065,6 +2071,7 @@ async function showAllNotes() {
     restoreListState(allNotes);
     state.view = 'list';
     state.noteID = null;
+    folderTree.syncActiveNote('');
     elements.editorView.hidden = true;
     elements.newNote.hidden = false;
     document.body.classList.remove('is-editor-view');
@@ -2079,6 +2086,7 @@ async function returnToList(listState, replace = false) {
     if (replace) history.replaceState({ view: 'list', list: target }, '', location.pathname);
     state.view = 'list';
     state.noteID = null;
+    folderTree.syncActiveNote('');
     sidePanels.resetBacklinks();
     sidePanels.resetOutline();
     document.body.classList.remove('is-editor-view');
@@ -2146,6 +2154,7 @@ async function handlePopState(event) {
     document.body.classList.remove('is-editor-view');
     restoreListState(state.listState || {});
     state.noteID = null;
+    folderTree.syncActiveNote('');
     sidePanels.resetBacklinks();
     sidePanels.resetOutline();
     elements.editorView.hidden = true;
@@ -2303,6 +2312,7 @@ function togglePanel(name) {
     } else {
         elements.panelTitle.textContent = 'Pastas e notas';
         folderTree.render();
+        folderTree.scrollActiveNoteIntoView();
     }
 }
 

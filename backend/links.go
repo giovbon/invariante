@@ -362,7 +362,8 @@ func (a *App) buildNoteGraph() (NoteGraph, error) {
 			return NoteGraph{}, errors.New("invalid note link payload")
 		}
 		kindEnd := kindStart + int(kindLength)
-		targetLength, targetStart, ok := readDecimalField(raw, kindEnd)
+		// kindEnd points at the comma before the next length field.
+		targetLength, targetStart, ok := readDecimalField(raw, kindEnd+1)
 		if !ok || targetLength > int64(len(raw)-targetStart) {
 			return NoteGraph{}, errors.New("invalid note link payload")
 		}

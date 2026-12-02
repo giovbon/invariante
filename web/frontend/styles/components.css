@@ -957,6 +957,7 @@
     }
 
     .tree-note {
+        position: relative;
         display: flex;
         min-width: 0;
         min-height: 26px;
@@ -993,6 +994,31 @@
 
     .tree-note-item:has(.tree-note.is-selected) .tree-note-actions {
         background: var(--accent-soft);
+    }
+
+    .tree-note.is-active {
+        color: var(--text);
+        background: color-mix(in srgb, var(--accent-soft) 72%, transparent);
+        font-weight: 600;
+    }
+
+    .tree-note.is-active::before {
+        position: absolute;
+        top: 4px;
+        bottom: 4px;
+        left: 0;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--accent);
+        content: "";
+    }
+
+    .tree-note.is-active .tree-note-icon {
+        stroke: var(--accent);
+    }
+
+    .tree-note-item:has(.tree-note.is-active) .tree-note-actions {
+        background: color-mix(in srgb, var(--accent-soft) 72%, transparent);
     }
 
     .tree-note-delete,

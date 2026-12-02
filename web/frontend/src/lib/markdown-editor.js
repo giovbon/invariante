@@ -845,16 +845,67 @@ function parseFrontmatterUncached(content) {
         if (/^(null|~)$/i.test(value)) return null;
         return value.replace(/^["']|["']$/g, '');
     };
+    const parseBlockMapping = lines => {
+        const mapping = {};
+        let found = false;
+        for (let index = 0; index < lines.length; index++) {
+            const line = lines[index];
+            if (!line.trim() || line.trim().startsWith('#')) continue;
+            const match = line.match(/^(\s+)([a-zA-Z_][\w-]*):\s*(.*)$/);
+            if (!match) return null;
+            const [, indentation, key, rawValue] = match;
+            if (rawValue.trim()) {
+                mapping[key] = parseValue(rawValue);
+            } else {
+                // A nested key may hold a block list (e.g. markmap color).
+                const childLines = [];
+                let childIndex = index + 1;
+                while (childIndex < lines.length) {
+                    const child = lines[childIndex];
+                    if (!child.trim()) {
+                        childIndex++;
+                        continue;
+                    }
+                    if (child.match(/^\s*/)[0].length <= indentation.length) break;
+                    childLines.push(child);
+                    childIndex++;
+                }
+                const items = childLines
+                    .map(child => child.match(/^\s+-\s*(.*)$/)?.[1])
+                    .filter(value => value !== undefined)
+                    .map(parseValue)
+                    .filter(value => value !== null);
+                mapping[key] = items.length ? items : null;
+                index = childIndex - 1;
+            }
+            found = true;
+        }
+        return found ? mapping : null;
+    };
     const saveValue = () => {
         if (currentKey === null) return;
-        const listItems = currentValue
-            .map(line => line.match(/^\s+-\s*(.*)$/)?.[1])
-            .filter(value => value !== undefined)
-            .map(parseValue)
-            .filter(value => value !== null);
-        metadata[currentKey] = listItems.length
-            ? listItems
-            : parseValue(currentValue.join('\n'));
+        const inlineValue = currentValue[0]?.trim() ?? '';
+        if (!inlineValue) {
+            const blockLines = currentValue.slice(1);
+            const firstBlockLine = blockLines.find(line => line.trim() && !line.trim().startsWith('#'));
+            if (firstBlockLine && /^\s+-/.test(firstBlockLine)) {
+                const listItems = blockLines
+                    .map(line => line.match(/^\s+-\s*(.*)$/)?.[1])
+                    .filter(value => value !== undefined)
+                    .map(parseValue)
+                    .filter(value => value !== null);
+                if (listItems.length) {
+                    metadata[currentKey] = listItems;
+                    return;
+                }
+            }
+            const mapping = parseBlockMapping(blockLines);
+            if (mapping) {
+                metadata[currentKey] = mapping;
+                return;
+            }
+        }
+        metadata[currentKey] = parseValue(currentValue.join('\n'));
     };
 
     for (const line of lines.slice(1, closeIndex)) {
@@ -883,6 +934,30 @@ export function noteType(content) {
 
 export function isMarkmapNote(content) {
     return noteType(content) === 'markmap';
+}
+
+// Frontmatter `markmap` mirrors the options accepted by markmap-view, e.g.
+//
+//   markmap:
+//     maxWidth: 400
+//
+// Only scalar, boolean, number and list values are forwarded; malformed
+// entries are ignored so the mind map keeps rendering with markmap defaults.
+export function markmapOptions(content) {
+    const config = parseFrontmatter(content)?.markmap;
+    if (!config || typeof config !== 'object' || Array.isArray(config)) return {};
+    const options = {};
+    for (const [key, value] of Object.entries(config)) {
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            options[key] = value;
+        } else if (typeof value === 'boolean' || typeof value === 'string') {
+            options[key] = value;
+        } else if (Array.isArray(value) && value.every(item =>
+            typeof item === 'string' || (typeof item === 'number' && Number.isFinite(item)))) {
+            options[key] = value;
+        }
+    }
+    return options;
 }
 
 export function extractMarkdownOutline(content) {

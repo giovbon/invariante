@@ -1,7 +1,8 @@
-import { stripFrontmatter, parseFrontmatter, isMarkmapNote } from './markdown-editor.js';
+import { stripFrontmatter, parseFrontmatter, isMarkmapNote, markmapOptions } from './markdown-editor.js';
 import { estimateSourceLine, getScrollSpacerHeight, mapEditorToPreview, mapPreviewToEditor } from './scroll-sync.js';
 import { highlightCode } from './syntax-highlight.js';
 import { findLinkOccurrence, linkTargetMatches } from './note-links.js';
+import { renderMermaidDiagrams, clearMermaidDiagrams } from './mermaid-preview.js';
 
 // Short notes stay almost immediate; long documents wait a little longer so a
 // burst of typing does not trigger a full server render on every pause.
@@ -179,6 +180,7 @@ async function drawMarkmapPreview(markdown, requestID) {
         markmapInstance = library.Markmap.create(svgSelection, library.deriveOptions({
             colorFreezeLevel: 2,
             duration: 200,
+            ...markmapOptions(elements.noteContent.value),
             embedGlobalCSS: false
         }), root);
 
@@ -233,6 +235,7 @@ function updatePreview({ immediate = false } = {}) {
     const markdown = deriveSource(content).markdown;
     if (isMarkmapNote(content)) {
         cancelPreviewRequest();
+        clearMermaidDiagrams(elements.markdownPreview);
         scheduleMarkmapPreview(markdown, ++previewRequestID, immediate);
         return;
     }
@@ -241,6 +244,7 @@ function updatePreview({ immediate = false } = {}) {
         cancelPreviewRequest();
         previewRequestID++;
         elements.markdownPreview.textContent = '';
+        clearMermaidDiagrams(elements.markdownPreview);
         renderFrontmatterProperties();
         renderedPreviewMarkdown = markdown;
         renderedPreviewContext = previewContextKey(state);
@@ -301,6 +305,9 @@ function updatePreview({ immediate = false } = {}) {
                 renderedPreviewMarkdown = markdown;
                 renderedPreviewContext = contextKey;
                 annotatePreviewLandmarks(markdown);
+                void renderMermaidDiagrams(elements.markdownPreview).then(() => {
+                    if (requestID === previewRequestID) syncPreviewMinimumHeight();
+                });
                 const readingLine = pendingReadingLine;
                 pendingReadingLine = null;
                 if (readingLine !== null) {
@@ -321,6 +328,7 @@ function updatePreview({ immediate = false } = {}) {
             if (error.name === 'AbortError') return;
             if (requestID === previewRequestID) {
                 elements.markdownPreview.textContent = `Falha ao renderizar Markdown: ${error.message}`;
+                clearMermaidDiagrams(elements.markdownPreview);
                 renderedPreviewMarkdown = '';
                 renderedPreviewContext = '';
                 pendingReadingLine = null;
@@ -339,6 +347,17 @@ function updatePreview({ immediate = false } = {}) {
     // the editor's highlight rebuild that runs right after a note is opened.
     if (immediate) void renderPreview();
     else previewTimer = window.setTimeout(renderPreview, previewDelay(markdown));
+}
+
+function formatFrontmatterValue(value) {
+    if (value === null || value === undefined) return '';
+    if (Array.isArray(value)) return value.map(formatFrontmatterValue).join(', ');
+    if (typeof value === 'object') {
+        return Object.entries(value)
+            .map(([key, item]) => `${key}: ${formatFrontmatterValue(item)}`)
+            .join(', ');
+    }
+    return String(value);
 }
 
 function renderFrontmatterProperties() {
@@ -416,7 +435,7 @@ function renderFrontmatterProperties() {
             const value = document.createElement('span');
             value.className = 'frontmatter-value';
             const values = Array.isArray(rawValue) ? rawValue : [rawValue];
-            value.textContent = values.map(item => item === null ? '' : String(item)).join(', ');
+            value.textContent = values.map(formatFrontmatterValue).join(', ');
             row.append(name, value);
             details.append(row);
         }
@@ -930,6 +949,7 @@ function scrollToOutlineHeading(line) {
             cancelPreviewRequest();
             previewRequestID++;
             resetMarkmapPreview();
+            clearMermaidDiagrams(elements.markdownPreview);
             renderedPreviewMarkdown = '';
             renderedPreviewContext = '';
             editorLinePositionCache = null;

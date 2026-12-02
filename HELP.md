@@ -17,6 +17,7 @@ O **TON-618** guarda suas notas Markdown em um banco SQLite local. As pastas sã
 - Com várias notas selecionadas, arraste para mover todas juntas ou pressione `Delete` para excluí-las após confirmação.
 - Ao renomear uma nota, os links de entrada que apontavam para o título antigo são atualizados.
 - `hide_from_explorer: true` no frontmatter mantém a nota fora da árvore, sem removê-la da busca e do grafo.
+- A nota aberta fica destacada no explorador e sua pasta é expandida automaticamente; ao abrir o painel de pastas, o item atual é trazido para a vista.
 
 ## Editor
 
@@ -25,6 +26,21 @@ O **TON-618** guarda suas notas Markdown em um banco SQLite local. As pastas sã
 - Formatação: `Ctrl/Cmd+B` (negrito), `Ctrl/Cmd+I` (itálico), `Ctrl/Cmd+K` na paleta, `Ctrl/Cmd+Alt+T` (tabela).
 - O divisor entre edição e pré-visualização pode ser arrastado.
 - A pré-visualização é renderizada no servidor com Goldmark. HTML bruto permanece inativo e links com esquemas inseguros são neutralizados.
+
+## Diagramas Mermaid
+
+Cercas de código com a linguagem `mermaid` viram diagramas na pré-visualização:
+
+```mermaid
+graph TD
+  A[Início] --> B{Decisão}
+  B -->|Sim| C[Fim]
+```
+
+- O diagrama usa o tema claro ou escuro ativo e se ajusta à largura do painel.
+- A biblioteca Mermaid é distribuída localmente em `web/frontend/vendor/mermaid` e carregada sob demanda, sem CDN.
+- Em caso de erro de sintaxe, o código permanece visível e uma mensagem explica a falha.
+- O mesmo recurso vale para os exemplos desta ajuda.
 
 ## Atalhos de digitação
 
@@ -44,6 +60,7 @@ Digite no começo de uma palavra e pressione `Tab` para expandir na hora:
 - Tags são lidas do frontmatter YAML (`tags: projeto, ideia` ou uma lista).
 - Clique em uma tag nos cards ou na barra de filtros para listar as notas com aquela tag.
 - `note-type: markmap` transforma a pré-visualização em um mapa mental interativo.
+- Opções do mapa mental são lidas de um bloco `markmap:` no frontmatter, por exemplo `maxWidth: 400`.
 
 ## Links e relações
 
