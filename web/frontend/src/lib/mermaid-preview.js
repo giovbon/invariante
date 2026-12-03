@@ -113,9 +113,14 @@ async function renderWithStylesheetCapture(library, id, source) {
 // Remove the pieces that CSP would block. The remaining inline declarations
 // are kept aside and re-applied through CSSOM after insertion.
 function prepareRenderedSvg(markup, capturedCSS) {
-    const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
-    const root = parsed.documentElement;
-    if (!root || root.nodeName.toLowerCase() === 'parsererror' || parsed.querySelector('parsererror')) {
+    // Labels are rendered as HTML inside <foreignObject>, so Mermaid may emit
+    // markup that is valid HTML but not well-formed XML (`<br>`, `&nbsp;`,
+    // unclosed void tags). Parsing as `image/svg+xml` rejects those otherwise
+    // correct diagrams, so use the HTML parser, which understands SVG foreign
+    // content and keeps the SVG namespace intact.
+    const parsed = new DOMParser().parseFromString(markup, 'text/html');
+    const root = parsed.querySelector('svg');
+    if (!root || root.nodeName.toLowerCase() !== 'svg') {
         throw new Error('O Mermaid gerou um SVG inválido.');
     }
 

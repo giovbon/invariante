@@ -8,7 +8,9 @@ test('renders mermaid fences as diagrams without CSP violations', async ({ page,
         '',
         '```mermaid',
         'graph TD',
-        '  A[Início] --> B{Decisão}',
+        // `<br/>` becomes an HTML `<br>` inside Mermaid's <foreignObject>,
+        // which is valid HTML but not well-formed XML.
+        '  A[Início] --> B{Decisão<br/>rápida}',
         '  B -->|Sim| C[Fim]',
         '```'
     ].join('\n');
